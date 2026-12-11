@@ -343,8 +343,8 @@
       width: 100%;
       aspect-ratio: 2 / 1;
       image-rendering: pixelated;
-      touch-action: manipulation;
-      cursor: crosshair;
+      touch-action: none;
+      cursor: grab;
     }
 
     .game-footer {
@@ -599,12 +599,12 @@
             <p class="eyebrow">Mini-jeu dans ton navigateur</p>
             <h2>À toi de construire</h2>
           </div>
-          <p>Explore ce petit monde en 2D, casse des blocs et place les tiens pour inventer ta construction.</p>
+          <p>Explore ce monde à la première personne, déplace-toi, casse des blocs et place les tiens pour inventer ta construction.</p>
         </div>
         <div class="play-area">
           <div class="game-toolbar">
             <div class="game-modes" role="group" aria-label="Action de jeu">
-              <button type="button" data-mode="mine" aria-pressed="true">⛏ Casser</button>
+              <button type="button" data-mode="mine" aria-pressed="true">⛏ Miner</button>
               <button type="button" data-mode="place" aria-pressed="false">🧱 Poser</button>
             </div>
             <div class="game-tools" role="group" aria-label="Choisir un bloc">
@@ -615,21 +615,22 @@
             </div>
           </div>
           <div class="game-screen">
-            <canvas id="world" width="960" height="480" tabindex="0" aria-label="Monde de jeu. Déplace-toi avec les flèches ou A et D, saute avec Espace, puis clique pour casser ou poser un bloc.">
+            <canvas id="world" width="960" height="480" tabindex="0" aria-label="Monde en vue à la première personne. Déplace-toi avec W, A, S, D ou les flèches, glisse la souris pour regarder et clique pour miner ou poser un bloc.">
               Ton navigateur ne prend pas en charge les jeux sur canvas.
             </canvas>
           </div>
           <div class="game-footer">
-            <p id="game-status" aria-live="polite">Déplace-toi avec ← → ou A / D, saute avec Espace et clique sur un bloc.</p>
+            <p id="game-status" aria-live="polite">WASD pour bouger, souris pour regarder, clic gauche pour miner et mode Poser pour construire.</p>
             <div class="touch-controls" role="group" aria-label="Commandes de déplacement">
-              <button type="button" data-key="ArrowLeft" aria-label="Aller à gauche">←</button>
-              <button type="button" data-key="ArrowRight" aria-label="Aller à droite">→</button>
-              <button type="button" data-key="Space" class="jump-control">Sauter</button>
+              <button type="button" data-key="KeyW" aria-label="Avancer">↑</button>
+              <button type="button" data-key="KeyS" aria-label="Reculer">↓</button>
+              <button type="button" data-key="ArrowLeft" aria-label="Regarder à gauche">↶</button>
+              <button type="button" data-key="ArrowRight" aria-label="Regarder à droite">↷</button>
               <button type="button" class="reset-game">Recommencer</button>
             </div>
           </div>
         </div>
-        <p class="game-note">Mini-jeu de construction en 2D inspiré des jeux de blocs, créé pour ce site de fan. Ce n'est pas le jeu officiel Minecraft.</p>
+        <p class="game-note">Mini-jeu en vue à la première personne inspiré des jeux de blocs, créé pour ce site de fan. Ce n'est pas le jeu officiel Minecraft.</p>
       </div>
     </section>
 
@@ -688,10 +689,12 @@
       const canvas = document.querySelector("#world");
       const ctx = canvas.getContext("2d");
       const status = document.querySelector("#game-status");
-      const tileSize = 32;
-      const columns = 100;
-      const rows = 20;
-      const worldWidth = columns * tileSize;
+      const game = document.querySelector("#jouer");
+      const size = 28;
+      const maxHeight = 7;
+      const fieldOfView = Math.PI / 2.8;
+      const focalLength = canvas.width / (2 * Math.tan(fieldOfView / 2));
+      const moveSpeed = 0.075;
       const blocks = {
         grass: { color: "#70a747", top: "#a6d45f" },
         dirt: { color: "#825633", top: "#a87547" },
@@ -700,163 +703,210 @@
         leaves: { color: "#477d3c", top: "#72a84a" }
       };
       const stock = { grass: 20, dirt: 30, stone: 10, wood: 12 };
-      const terrain = Array.from({ length: rows }, () => Array(columns).fill(null));
       const keys = new Set();
-      const player = { x: 70, y: 0, width: 22, height: 42, vx: 0, vy: 0, grounded: false };
-      let cameraX = 0;
+      const player = { x: 14.5, z: 14.5, yaw: -Math.PI / 2, pitch: 0 };
+      let world = createWorld();
+      const initialWorld = world.map((column) => column.map((cell) => cell.slice()));
       let selectedBlock = "grass";
       let mode = "mine";
+      const initialStock = { ...stock };
+      let pointerDown = false;
+      let dragged = false;
+      let lastPointerX = 0;
+      let lastPointerY = 0;
 
-      for (let x = 0; x < columns; x += 1) {
-        const surface = 11 + Math.floor(Math.sin(x * 0.19) * 1.2 + Math.sin(x * 0.071) * 1.1);
-        for (let y = surface; y < rows; y += 1) {
-          terrain[y][x] = y === surface ? "grass" : y < surface + 4 ? "dirt" : "stone";
-        }
-      }
-
-      for (let x = 7; x < columns - 3; x += 13) {
-        const surface = terrain.findIndex((row) => row[x] !== null);
-        if (surface < 5) continue;
-        for (let y = surface - 1; y >= surface - 3; y -= 1) terrain[y][x] = "wood";
-        for (let y = surface - 5; y <= surface - 3; y += 1) {
-          for (let leafX = x - 2; leafX <= x + 2; leafX += 1) {
-            if (y >= 0 && leafX >= 0 && leafX < columns && !(y === surface - 3 && leafX === x)) {
-              terrain[y][leafX] = "leaves";
-            }
+      function createWorld() {
+        const map = Array.from({ length: size }, () =>
+          Array.from({ length: size }, () => Array(maxHeight).fill(null)));
+        for (let x = 0; x < size; x += 1) {
+          for (let z = 0; z < size; z += 1) {
+            map[x][z][0] = ((x * 13 + z * 7) % 9 === 0) ? "dirt" : "grass";
           }
         }
-      }
-
-      const initialTerrain = terrain.map((row) => row.slice());
-      const initialStock = { ...stock };
-
-      function surfaceAt(x) {
-        return terrain.findIndex((row) => row[Math.max(0, Math.min(columns - 1, x))] !== null);
-      }
-
-      function resetPlayer() {
-        player.x = 70;
-        player.y = surfaceAt(2) * tileSize - player.height;
-        player.vx = 0;
-        player.vy = 0;
-        cameraX = 0;
-        keys.clear();
+        const trees = [[4, 5], [7, 21], [14, 10], [21, 5], [23, 18], [4, 24], [18, 24]];
+        trees.forEach(([x, z]) => {
+          for (let y = 1; y <= 3; y += 1) map[x][z][y] = "wood";
+          for (let dx = -2; dx <= 2; dx += 1) {
+            for (let dz = -2; dz <= 2; dz += 1) {
+              const leafX = x + dx;
+              const leafZ = z + dz;
+              if (Math.abs(dx) + Math.abs(dz) < 4 && map[leafX]?.[leafZ]) {
+                map[leafX][leafZ][4] = "leaves";
+                if (Math.abs(dx) + Math.abs(dz) < 3) map[leafX][leafZ][3] = "leaves";
+              }
+            }
+          }
+          map[x][z][3] = "wood";
+        });
+        const boulders = [[8, 8], [10, 7], [19, 10], [22, 23], [5, 16], [25, 13]];
+        boulders.forEach(([x, z], index) => {
+          map[x][z][1] = "stone";
+          if (index % 2 === 0) map[x][z][2] = "stone";
+          if (index % 3 === 0 && x + 1 < size) map[x + 1][z][1] = "stone";
+        });
+        return map;
       }
 
       function resetGame() {
-        terrain.forEach((row, y) => row.splice(0, columns, ...initialTerrain[y]));
+        world = initialWorld.map((column) => column.map((cell) => cell.slice()));
         Object.assign(stock, initialStock);
         updateStock();
-        resetPlayer();
+        player.x = 14.5;
+        player.z = 14.5;
+        player.yaw = -Math.PI / 2;
+        player.pitch = 0;
+        keys.clear();
         status.textContent = "Monde réinitialisé. Bonne construction !";
       }
 
-      function isSolidAt(pixelX, pixelY) {
-        const column = Math.floor(pixelX / tileSize);
-        const row = Math.floor(pixelY / tileSize);
-        if (column < 0 || column >= columns || row >= rows) return true;
-        if (row < 0) return false;
-        return terrain[row][column] !== null;
+      function blockAt(x, z, y) {
+        if (x < 0 || x >= size || z < 0 || z >= size || y < 0 || y >= maxHeight) return null;
+        return world[x][z][y];
       }
 
-      function collides(x, y) {
-        return isSolidAt(x, y) || isSolidAt(x + player.width - 1, y)
-          || isSolidAt(x, y + player.height - 1)
-          || isSolidAt(x + player.width - 1, y + player.height - 1);
+      function collides(x, z) {
+        const radius = 0.2;
+        for (const offsetX of [-radius, radius]) {
+          for (const offsetZ of [-radius, radius]) {
+            const cellX = Math.floor(x + offsetX);
+            const cellZ = Math.floor(z + offsetZ);
+            if (cellX < 0 || cellX >= size || cellZ < 0 || cellZ >= size) return true;
+            if (blockAt(cellX, cellZ, 1) || blockAt(cellX, cellZ, 2)) return true;
+          }
+        }
+        return false;
       }
 
-      function drawBlock(type, x, y) {
-        const block = blocks[type];
-        const px = x * tileSize - cameraX;
-        const py = y * tileSize;
-        ctx.fillStyle = block.color;
-        ctx.fillRect(px, py, tileSize, tileSize);
-        ctx.fillStyle = block.top;
-        ctx.fillRect(px, py, tileSize, 5);
-        ctx.fillStyle = "rgba(25, 30, 25, .16)";
-        ctx.fillRect(px, py + tileSize - 5, tileSize, 5);
-        ctx.fillRect(px + tileSize - 5, py, 5, tileSize);
-        const speckle = (x * 17 + y * 31) % 13;
-        ctx.fillStyle = "rgba(255,255,255,.12)";
-        ctx.fillRect(px + 7 + speckle, py + 11, 4, 4);
-        ctx.fillRect(px + 17, py + 21 + speckle % 5, 3, 3);
+      function projectFloorGrid(horizon) {
+        const forwardX = Math.cos(player.yaw);
+        const forwardZ = Math.sin(player.yaw);
+        const rightX = -forwardZ;
+        const rightZ = forwardX;
+        const project = (x, z) => {
+          const dx = x - player.x;
+          const dz = z - player.z;
+          const depth = dx * forwardX + dz * forwardZ;
+          if (depth <= 0.15) return null;
+          return {
+            x: canvas.width / 2 + (dx * rightX + dz * rightZ) * focalLength / depth,
+            y: horizon + focalLength * 0.62 / depth
+          };
+        };
+        ctx.strokeStyle = "rgba(28, 62, 37, .22)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 0; x <= size; x += 1) {
+          const start = project(x, 0);
+          const end = project(x, size);
+          if (start && end) {
+            ctx.moveTo(start.x, start.y);
+            ctx.lineTo(end.x, end.y);
+          }
+        }
+        for (let z = 0; z <= size; z += 1) {
+          const start = project(0, z);
+          const end = project(size, z);
+          if (start && end) {
+            ctx.moveTo(start.x, start.y);
+            ctx.lineTo(end.x, end.y);
+          }
+        }
+        ctx.stroke();
       }
 
-      function drawPlayer() {
-        const x = Math.round(player.x - cameraX);
-        const y = Math.round(player.y);
-        ctx.fillStyle = "#c98d62";
-        ctx.fillRect(x + 3, y, 16, 16);
-        ctx.fillStyle = "#49352c";
-        ctx.fillRect(x + 3, y, 16, 4);
-        ctx.fillStyle = "#27352d";
-        ctx.fillRect(x + 6, y + 7, 3, 3);
-        ctx.fillRect(x + 14, y + 7, 3, 3);
-        ctx.fillStyle = "#3c78a8";
-        ctx.fillRect(x, y + 17, player.width, 15);
-        ctx.fillStyle = "#c98d62";
-        ctx.fillRect(x - 2, y + 18, 4, 13);
-        ctx.fillRect(x + player.width - 2, y + 18, 4, 13);
-        ctx.fillStyle = "#344c8b";
-        ctx.fillRect(x + 2, y + 32, 8, 9);
-        ctx.fillRect(x + 12, y + 32, 8, 9);
-        ctx.fillStyle = "#45332c";
-        ctx.fillRect(x, y + 40, 10, 2);
-        ctx.fillRect(x + 12, y + 40, 10, 2);
+      function castColumn(screenX, horizon) {
+        const cameraOffset = (screenX / canvas.width - 0.5) * fieldOfView;
+        const angle = player.yaw + cameraOffset;
+        const rayX = Math.cos(angle);
+        const rayZ = Math.sin(angle);
+        let mapX = Math.floor(player.x);
+        let mapZ = Math.floor(player.z);
+        const stepX = Math.sign(rayX);
+        const stepZ = Math.sign(rayZ);
+        const deltaX = Math.abs(1 / rayX);
+        const deltaZ = Math.abs(1 / rayZ);
+        let sideX = (stepX > 0 ? mapX + 1 - player.x : player.x - mapX) * deltaX;
+        let sideZ = (stepZ > 0 ? mapZ + 1 - player.z : player.z - mapZ) * deltaZ;
+        const hits = [];
+        for (let step = 0; step < size * 2; step += 1) {
+          let distance;
+          let side;
+          if (sideX < sideZ) {
+            distance = sideX;
+            sideX += deltaX;
+            mapX += stepX;
+            side = 0;
+          } else {
+            distance = sideZ;
+            sideZ += deltaZ;
+            mapZ += stepZ;
+            side = 1;
+          }
+          if (distance > 24 || mapX < 0 || mapX >= size || mapZ < 0 || mapZ >= size) break;
+          for (let y = 1; y < maxHeight; y += 1) {
+            const type = blockAt(mapX, mapZ, y);
+            if (type) hits.push({ distance, side, type, y });
+          }
+        }
+        hits.sort((a, b) => b.distance - a.distance);
+        const stripWidth = canvas.width / 480 + 1;
+        hits.forEach(({ distance, side, type, y }) => {
+          const depth = Math.max(0.1, distance * Math.cos(cameraOffset));
+          const top = horizon - (y + 1 - 1.62) * focalLength / depth;
+          const bottom = horizon - (y - 1.62) * focalLength / depth;
+          const palette = blocks[type];
+          ctx.fillStyle = side ? "#4c543f" : palette.color;
+          ctx.fillRect(screenX, top, stripWidth, bottom - top);
+          ctx.fillStyle = side ? "#69734f" : palette.top;
+          ctx.fillRect(screenX, top, stripWidth, Math.max(2, (bottom - top) * 0.09));
+          ctx.fillStyle = "rgba(20, 27, 21, .16)";
+          ctx.fillRect(screenX + stripWidth * 0.65, top, stripWidth * 0.35, bottom - top);
+        });
       }
 
       function render() {
-        const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
-        sky.addColorStop(0, "#83c7ed");
-        sky.addColorStop(1, "#d0e9ce");
+        const horizon = canvas.height * 0.48 + player.pitch * focalLength;
+        const sky = ctx.createLinearGradient(0, 0, 0, Math.max(canvas.height, horizon));
+        sky.addColorStop(0, "#70b8e3");
+        sky.addColorStop(1, "#d3ebed");
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "rgba(255,255,255,.72)";
-        for (let cloud = 0; cloud < 5; cloud += 1) {
-          const x = ((cloud * 241 - cameraX * .2) % (canvas.width + 150) + canvas.width + 150) % (canvas.width + 150) - 70;
-          const y = 55 + (cloud % 3) * 43;
-          ctx.fillRect(x, y, 72, 15);
-          ctx.fillRect(x + 15, y - 10, 36, 12);
-        }
-        ctx.fillStyle = "#a3ce9b";
+        ctx.fillStyle = "#78a35c";
+        ctx.fillRect(0, horizon, canvas.width, canvas.height - horizon);
+        projectFloorGrid(horizon);
+        for (let x = 0; x < canvas.width; x += 2) castColumn(x, horizon);
+        ctx.strokeStyle = "rgba(255, 255, 255, .9)";
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(0, canvas.height);
-        for (let x = 0; x <= canvas.width; x += 48) {
-          ctx.lineTo(x, 310 + Math.sin((x + cameraX * .28) * .009) * 24);
-        }
-        ctx.lineTo(canvas.width, canvas.height);
-        ctx.fill();
-
-        const firstColumn = Math.max(0, Math.floor(cameraX / tileSize));
-        const lastColumn = Math.min(columns, firstColumn + Math.ceil(canvas.width / tileSize) + 2);
-        for (let y = 0; y < rows; y += 1) {
-          for (let x = firstColumn; x < lastColumn; x += 1) {
-            const type = terrain[y][x];
-            if (type) drawBlock(type, x, y);
-          }
-        }
-        drawPlayer();
+        ctx.moveTo(canvas.width / 2 - 9, canvas.height / 2);
+        ctx.lineTo(canvas.width / 2 + 9, canvas.height / 2);
+        ctx.moveTo(canvas.width / 2, canvas.height / 2 - 9);
+        ctx.lineTo(canvas.width / 2, canvas.height / 2 + 9);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(21, 32, 25, .72)";
+        ctx.fillRect(16, canvas.height - 49, 166, 33);
+        ctx.fillStyle = blocks[selectedBlock].top;
+        ctx.fillRect(25, canvas.height - 41, 18, 18);
+        ctx.fillStyle = "#f5f2e9";
+        ctx.font = "14px system-ui, sans-serif";
+        ctx.fillText(`Bloc : ${selectedBlock}`, 51, canvas.height - 28);
+        ctx.fillStyle = "#c98d62";
+        ctx.fillRect(canvas.width - 90, canvas.height - 83, 34, 74);
+        ctx.fillStyle = "#3c78a8";
+        ctx.fillRect(canvas.width - 90, canvas.height - 46, 34, 37);
       }
 
       function update() {
-        player.vx = (keys.has("ArrowRight") || keys.has("KeyD") ? 3.2 : 0)
-          - (keys.has("ArrowLeft") || keys.has("KeyA") ? 3.2 : 0);
-        player.x += player.vx;
-        while (collides(player.x, player.y)) player.x -= Math.sign(player.vx || 1);
-        if (keys.has("Space") && player.grounded) {
-          player.vy = -10.5;
-          player.grounded = false;
-        }
-        player.vy = Math.min(player.vy + 0.55, 11);
-        player.y += player.vy;
-        player.grounded = false;
-        while (collides(player.x, player.y)) {
-          if (player.vy > 0) player.grounded = true;
-          player.y -= Math.sign(player.vy || 1);
-          player.vy = 0;
-        }
-        if (player.y > canvas.height + 100) resetPlayer();
-        cameraX = Math.max(0, Math.min(worldWidth - canvas.width, player.x - canvas.width * .38));
+        if (keys.has("ArrowLeft")) player.yaw -= 0.035;
+        if (keys.has("ArrowRight")) player.yaw += 0.035;
+        const forward = Number(keys.has("KeyW") || keys.has("ArrowUp"))
+          - Number(keys.has("KeyS") || keys.has("ArrowDown"));
+        const strafe = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
+        const length = Math.hypot(forward, strafe) || 1;
+        const moveX = (Math.cos(player.yaw) * forward - Math.sin(player.yaw) * strafe) * moveSpeed / length;
+        const moveZ = (Math.sin(player.yaw) * forward + Math.cos(player.yaw) * strafe) * moveSpeed / length;
+        if (!collides(player.x + moveX, player.z)) player.x += moveX;
+        if (!collides(player.x, player.z + moveZ)) player.z += moveZ;
         render();
         requestAnimationFrame(update);
       }
@@ -866,7 +916,7 @@
         document.querySelectorAll("[data-mode]").forEach((button) => {
           button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
         });
-        status.textContent = mode === "mine" ? "Mode Casser : clique sur un bloc pour le récupérer." : "Mode Poser : choisis un bloc puis clique sur un emplacement vide.";
+        status.textContent = mode === "mine" ? "Mode Miner : vise un bloc puis clique pour le récupérer." : "Mode Poser : vise un bloc puis clique pour placer le bloc sélectionné.";
       }
 
       function updateStock() {
@@ -876,50 +926,62 @@
       }
 
       function useBlock(event) {
-        const bounds = canvas.getBoundingClientRect();
-        const screenX = (event.clientX - bounds.left) * canvas.width / bounds.width;
-        const screenY = (event.clientY - bounds.top) * canvas.height / bounds.height;
-        const column = Math.floor((screenX + cameraX) / tileSize);
-        const row = Math.floor(screenY / tileSize);
-        if (column < 0 || column >= columns || row < 0 || row >= rows) return;
-        const distance = Math.hypot(column * tileSize + tileSize / 2 - (player.x + player.width / 2), row * tileSize + tileSize / 2 - (player.y + player.height / 2));
-        if (distance > tileSize * 6) {
-          status.textContent = "Ce bloc est trop loin : rapproche-toi pour interagir.";
+        const target = raycastTarget();
+        if (!target) {
+          status.textContent = "Aucun bloc à portée : vise un bloc à moins de 6 mètres.";
           return;
         }
+        const { x, z, y, previous } = target;
         if (mode === "mine") {
-          const block = terrain[row][column];
-          if (!block) {
-            status.textContent = "Il n'y a pas de bloc à casser ici.";
+          const block = blockAt(x, z, y);
+          if (!block || y === 0) {
+            status.textContent = "Le sol est trop solide pour être miné ici.";
             return;
           }
-          terrain[row][column] = null;
+          world[x][z][y] = null;
           if (Object.hasOwn(stock, block)) stock[block] += 1;
           updateStock();
           const names = { grass: "herbe", dirt: "terre", stone: "pierre", wood: "bois", leaves: "feuilles" };
-          status.textContent = `Bloc de ${names[block]} récupéré !`;
+          status.textContent = `Bloc de ${names[block] || "feuilles"} récupéré !`;
           return;
         }
-        if (terrain[row][column]) {
-          status.textContent = "Cet emplacement est déjà occupé.";
+        const placement = y === 0 ? { x, z, y: 1 } : previous;
+        if (!placement) {
+          status.textContent = "Impossible de trouver un emplacement adjacent pour ce bloc.";
+          return;
+        }
+        const { x: placeX, z: placeZ, y: placeY } = placement;
+        if (placeY < 1 || placeY >= maxHeight || blockAt(placeX, placeZ, placeY)) {
+          status.textContent = "Impossible de poser un bloc à cet endroit.";
           return;
         }
         if (stock[selectedBlock] < 1) {
           status.textContent = "Tu n'as plus de bloc de ce type. Casse-en pour en récupérer.";
           return;
         }
-        const blockLeft = column * tileSize;
-        const blockTop = row * tileSize;
-        const overlapsPlayer = blockLeft < player.x + player.width && blockLeft + tileSize > player.x
-          && blockTop < player.y + player.height && blockTop + tileSize > player.y;
-        if (overlapsPlayer) {
-          status.textContent = "Choisis un emplacement qui ne recouvre pas ton personnage.";
+        if (Math.hypot(placeX + 0.5 - player.x, placeZ + 0.5 - player.z) < 0.7 && placeY < 3) {
+          status.textContent = "Choisis un emplacement qui ne te recouvre pas.";
           return;
         }
-        terrain[row][column] = selectedBlock;
+        world[placeX][placeZ][placeY] = selectedBlock;
         stock[selectedBlock] -= 1;
         updateStock();
         status.textContent = "Bloc posé. Continue ta construction !";
+      }
+
+      function raycastTarget() {
+        const directionX = Math.cos(player.yaw) * Math.cos(player.pitch);
+        const directionZ = Math.sin(player.yaw) * Math.cos(player.pitch);
+        const directionY = Math.sin(player.pitch);
+        let previous = null;
+        for (let distance = 0.08; distance <= 6; distance += 0.04) {
+          const x = Math.floor(player.x + directionX * distance);
+          const z = Math.floor(player.z + directionZ * distance);
+          const y = Math.floor(1.62 + directionY * distance);
+          if (blockAt(x, z, y)) return { x, z, y, previous };
+          previous = { x, z, y };
+        }
+        return null;
       }
 
       document.querySelectorAll("[data-mode]").forEach((button) => {
@@ -934,24 +996,38 @@
           status.textContent = `Bloc sélectionné : ${button.textContent.trim().replace(/\s+\d+$/, "")}.`;
         });
       });
-      canvas.addEventListener("click", useBlock);
-      canvas.addEventListener("click", () => canvas.focus({ preventScroll: true }));
-      canvas.addEventListener("keydown", (event) => {
-        if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(event.key)) event.preventDefault();
-        if (event.key === " " || event.key === "ArrowUp") keys.add("Space");
+      canvas.addEventListener("pointerdown", (event) => {
+        pointerDown = true;
+        dragged = false;
+        lastPointerX = event.clientX;
+        lastPointerY = event.clientY;
+        canvas.setPointerCapture(event.pointerId);
+        canvas.focus({ preventScroll: true });
       });
+      canvas.addEventListener("pointermove", (event) => {
+        if (!pointerDown) return;
+        const deltaX = event.clientX - lastPointerX;
+        const deltaY = event.clientY - lastPointerY;
+        if (Math.abs(deltaX) + Math.abs(deltaY) > 2) dragged = true;
+        player.yaw += deltaX * 0.004;
+        player.pitch = Math.max(-0.45, Math.min(0.45, player.pitch - deltaY * 0.003));
+        lastPointerX = event.clientX;
+        lastPointerY = event.clientY;
+      });
+      canvas.addEventListener("pointerup", () => { pointerDown = false; });
+      canvas.addEventListener("pointercancel", () => { pointerDown = false; });
+      canvas.addEventListener("click", (event) => {
+        if (!dragged) useBlock(event);
+        dragged = false;
+      });
+      canvas.addEventListener("contextmenu", (event) => event.preventDefault());
       window.addEventListener("keydown", (event) => {
-        if (!document.querySelector("#jouer").contains(document.activeElement)) return;
-        if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(event.key)) event.preventDefault();
+        if (!game.contains(document.activeElement)) return;
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) event.preventDefault();
         keys.add(event.code);
-        if ((event.code === "Space" || event.code === "ArrowUp" || event.code === "KeyW") && player.grounded) {
-          player.vy = -10.5;
-          player.grounded = false;
-        }
       });
       window.addEventListener("keyup", (event) => {
         keys.delete(event.code);
-        if (event.code === "Space" || event.code === "ArrowUp" || event.code === "KeyW") keys.delete("Space");
       });
       window.addEventListener("blur", () => keys.clear());
       document.querySelectorAll("[data-key]").forEach((button) => {
@@ -966,7 +1042,7 @@
         });
       });
       document.querySelector(".reset-game").addEventListener("click", resetGame);
-      resetGame();
+      updateStock();
       requestAnimationFrame(update);
     })();
   </script>
