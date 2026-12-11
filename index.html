@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explorez Minecraft : ses mondes, ses modes de jeu et une sélection de produits dérivés.">
+  <title>Minecraft — Construis ton aventure</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f5f2e9;
+      --muted: #c1c9b8;
+      --green: #8bd450;
+      --deep-green: #193d2d;
+      --panel: #18251f;
+      --line: rgba(255, 255, 255, .13);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: #101914;
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+    }
+
+    a { color: inherit; }
+
+    .wrap {
+      width: min(1120px, calc(100% - 40px));
+      margin-inline: auto;
+    }
+
+    header {
+      position: absolute;
+      z-index: 1;
+      inset: 0 0 auto;
+      border-bottom: 1px solid rgba(255, 255, 255, .18);
+      background: rgba(10, 18, 13, .52);
+      backdrop-filter: blur(8px);
+    }
+
+    nav {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      color: var(--green);
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: .08em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    nav ul {
+      display: flex;
+      gap: 28px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    nav li a {
+      color: var(--ink);
+      font-size: .95rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    nav li a:hover, nav li a:focus-visible { color: var(--green); }
+
+    .hero {
+      min-height: 630px;
+      display: grid;
+      align-items: center;
+      padding: 130px 0 80px;
+      background:
+        linear-gradient(90deg, rgba(7, 18, 12, .91) 0%, rgba(7, 18, 12, .65) 48%, rgba(7, 18, 12, .18) 100%),
+        url("https://upload.wikimedia.org/wikipedia/commons/5/53/Minecraft_Beta_1.8.1_Gameplay_Screenshot.png") center 48% / cover;
+    }
+
+    .hero-copy { max-width: 650px; }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--green);
+      font-size: .78rem;
+      font-weight: 850;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+
+    h1 {
+      max-width: 620px;
+      margin-bottom: 20px;
+      font-size: clamp(2.9rem, 8vw, 5.8rem);
+      font-weight: 950;
+      letter-spacing: -.055em;
+      line-height: .98;
+      text-transform: uppercase;
+    }
+
+    .hero-copy > p:not(.eyebrow) {
+      max-width: 530px;
+      color: #e1e9dc;
+      font-size: 1.12rem;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 11px 20px;
+      border: 0;
+      border-radius: 5px;
+      background: var(--green);
+      color: #102015;
+      font-weight: 850;
+      text-decoration: none;
+      transition: transform .18s ease, background .18s ease;
+    }
+
+    .button:hover { transform: translateY(-2px); background: #a4ee69; }
+
+    main section { padding: 82px 0; }
+
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 30px;
+    }
+
+    .section-heading h2 {
+      margin-bottom: 0;
+      font-size: clamp(2rem, 4vw, 3rem);
+      letter-spacing: -.04em;
+      line-height: 1.1;
+    }
+
+    .section-heading p {
+      max-width: 470px;
+      margin-bottom: 2px;
+      color: var(--muted);
+    }
+
+    .intro {
+      display: grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap: 48px;
+      align-items: center;
+    }
+
+    .intro h2 {
+      margin-bottom: 16px;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      letter-spacing: -.045em;
+      line-height: 1.08;
+    }
+
+    .intro p { color: var(--muted); }
+
+    .feature-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 24px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .feature-list li {
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+      font-weight: 750;
+    }
+
+    .feature-list li span {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 1.35rem;
+    }
+
+    .intro-image, .game-card img, .product-card img {
+      display: block;
+      width: 100%;
+      object-fit: cover;
+    }
+
+    .intro-image {
+      min-height: 350px;
+      border-radius: 12px;
+      box-shadow: 16px 16px 0 var(--deep-green);
+    }
+
+    #galerie { background: #16231c; }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .game-card, .product-card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--panel);
+    }
+
+    .game-card img { height: 230px; }
+
+    .card-copy { padding: 17px 18px 19px; }
+
+    .card-copy h3 {
+      margin-bottom: 4px;
+      font-size: 1.15rem;
+    }
+
+    .card-copy p {
+      margin-bottom: 0;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+
+    .products {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .product-card img { height: 250px; background: #fff; }
+
+    .product-card .button { margin-top: 15px; }
+
+    .shop-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      margin-top: 26px;
+      padding: 26px;
+      border: 1px solid rgba(139, 212, 80, .35);
+      border-radius: 9px;
+      background: linear-gradient(115deg, #1d3928, #18251f);
+    }
+
+    .shop-banner h3 { margin-bottom: 4px; }
+    .shop-banner p { margin-bottom: 0; color: var(--muted); }
+
+    .credits {
+      padding: 14px 0 34px;
+      color: #aeb8ac;
+      font-size: .82rem;
+    }
+
+    .credits a { color: #d3e6c6; }
+
+    footer {
+      padding: 24px 0;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .9rem;
+      text-align: center;
+    }
+
+    @media (max-width: 760px) {
+      nav { min-height: 64px; }
+      nav ul { gap: 14px; }
+      nav li a { font-size: .82rem; }
+      .hero { min-height: 590px; background-position: 58% center; }
+      .intro { grid-template-columns: 1fr; gap: 30px; }
+      .gallery, .products { grid-template-columns: repeat(2, 1fr); }
+      .section-heading { align-items: start; flex-direction: column; }
+    }
+
+    @media (max-width: 520px) {
+      .wrap { width: min(100% - 28px, 1120px); }
+      nav { align-items: flex-start; flex-direction: column; gap: 8px; padding: 13px 0; }
+      nav ul { width: 100%; justify-content: space-between; }
+      .hero { min-height: 620px; padding-top: 150px; }
+      main section { padding: 60px 0; }
+      .gallery, .products { grid-template-columns: 1fr; }
+      .game-card img, .product-card img { height: 240px; }
+      .shop-banner { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="wrap" aria-label="Navigation principale">
+      <a class="brand" href="#accueil">Minecraft</a>
+      <ul>
+        <li><a href="#univers">L'univers</a></li>
+        <li><a href="#galerie">Galerie</a></li>
+        <li><a href="#boutique">Boutique</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="accueil">
+      <div class="wrap hero-copy">
+        <p class="eyebrow">Explore • Construis • Survis</p>
+        <h1>Ton monde.<br> Tes règles.</h1>
+        <p>Pars à l'aventure dans un univers fait de blocs. Construis tout ce que tu imagines, explore des contrées inconnues et crée tes propres histoires.</p>
+        <a class="button" href="#univers">Découvrir le jeu <span aria-hidden="true">&nbsp;↓</span></a>
+      </div>
+    </section>
+
+    <section id="univers">
+      <div class="wrap intro">
+        <div>
+          <p class="eyebrow">Un univers sans limites</p>
+          <h2>Chaque monde est une nouvelle aventure.</h2>
+          <p>Dans Minecraft, tu récoltes des ressources, fabriques des outils et bâtis des abris pour donner vie à tes idées. Pars seul ou retrouve tes amis pour façonner un monde à votre image.</p>
+          <ul class="feature-list">
+            <li><span aria-hidden="true">⛏️</span>Explore les biomes</li>
+            <li><span aria-hidden="true">🧱</span>Construis sans limites</li>
+            <li><span aria-hidden="true">🗺️</span>Pars à l'aventure</li>
+            <li><span aria-hidden="true">🌙</span>Survis à la nuit</li>
+          </ul>
+        </div>
+        <img class="intro-image" src="https://upload.wikimedia.org/wikipedia/commons/0/0f/Screenshot_from_the_Minecraft_End.png" alt="Paysage sombre et mystérieux dans la dimension de l'End de Minecraft" loading="lazy">
+      </div>
+    </section>
+
+    <section id="galerie">
+      <div class="wrap">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">À toi de jouer</p>
+            <h2>Un monde à explorer</h2>
+          </div>
+          <p>Des paysages familiers aux dimensions les plus étranges, il y a toujours un nouvel horizon à découvrir.</p>
+        </div>
+        <div class="gallery">
+          <article class="game-card">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/c/cc/Minecraft_Classic_screenshot.jpg" alt="Capture d'écran d'une partie classique de Minecraft" loading="lazy">
+            <div class="card-copy">
+              <h3>Le monde principal</h3>
+              <p>Récolte, fabrique et bâtis ton prochain refuge.</p>
+            </div>
+          </article>
+          <article class="game-card">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/c/cd/Screenshot_from_the_Minecraft_Nether.png" alt="Paysage rouge et volcanique du Nether" loading="lazy">
+            <div class="card-copy">
+              <h3>Le Nether</h3>
+              <p>Une dimension dangereuse, pleine de mystères.</p>
+            </div>
+          </article>
+          <article class="game-card">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/0/0f/Screenshot_from_the_Minecraft_End.png" alt="Îles flottantes de la dimension de l'End" loading="lazy">
+            <div class="card-copy">
+              <h3>L'End</h3>
+              <p>Affronte l'inconnu au bout de ton voyage.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="boutique">
+      <div class="wrap">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">À emporter dans le monde réel</p>
+            <h2>La sélection des fans</h2>
+          </div>
+          <p>Prolonge l'aventure avec des constructions LEGO Minecraft et des produits dérivés officiels.</p>
+        </div>
+        <div class="products">
+          <article class="product-card">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/e/e4/LEGO_Minecraft_Wither_%2815900983217%29.jpg" alt="Construction LEGO Minecraft représentant un Wither" loading="lazy">
+            <div class="card-copy">
+              <h3>LEGO Minecraft : le Wither</h3>
+              <p>Une créature emblématique à reconstruire bloc par bloc.</p>
+              <a class="button" href="https://www.lego.com/fr-fr/themes/minecraft" target="_blank" rel="noopener noreferrer">Voir les sets LEGO</a>
+            </div>
+          </article>
+          <article class="product-card">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/7/72/LEGO_Minecraft_%286740897797%29.jpg" alt="Set de construction LEGO Minecraft" loading="lazy">
+            <div class="card-copy">
+              <h3>Sets de construction</h3>
+              <p>Recrée tes scènes préférées et invente la suite.</p>
+              <a class="button" href="https://www.lego.com/fr-fr/themes/minecraft" target="_blank" rel="noopener noreferrer">Explorer LEGO Minecraft</a>
+            </div>
+          </article>
+          <article class="product-card">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/1/12/Minecraft_Lego_head_%286790028921%29.jpg" alt="Tête de personnage Minecraft construite en briques LEGO" loading="lazy">
+            <div class="card-copy">
+              <h3>Objets de collection</h3>
+              <p>Des clins d'œil pixelisés pour les collectionneurs.</p>
+              <a class="button" href="https://www.lego.com/fr-fr/themes/minecraft" target="_blank" rel="noopener noreferrer">Voir la collection</a>
+            </div>
+          </article>
+        </div>
+        <div class="shop-banner">
+          <div>
+            <h3>Envie d'encore plus de Minecraft ?</h3>
+            <p>Retrouve les produits dérivés dans la boutique officielle Minecraft.</p>
+          </div>
+          <a class="button" href="https://www.minecraft.net/fr-fr/store/merch" target="_blank" rel="noopener noreferrer">Visiter la boutique</a>
+        </div>
+        <p class="credits">Images du jeu et des produits : <a href="https://commons.wikimedia.org/wiki/Category:Minecraft" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>. Les liens de boutique mènent vers les sites officiels Minecraft et LEGO.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">Site de fan non officiel. Minecraft est une marque de Mojang Studios.</div>
+  </footer>
+</body>
+</html>
